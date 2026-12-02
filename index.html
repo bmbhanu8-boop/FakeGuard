@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>FakeGuard</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    background: #101827;
+    color: white;
+    text-align: center;
+    padding: 30px;
+}
+.container {
+    background: #1e293b;
+    padding: 30px;
+    border-radius: 15px;
+    max-width: 500px;
+    margin: auto;
+}
+h1 { color: #38bdf8; }
+button {
+    padding: 12px 25px;
+    background: #0284c7;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+img {
+    max-width: 100%;
+    max-height: 250px;
+    margin: 20px;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h1>🛡️ FakeGuard</h1>
+<h2>AI Image Detector</h2>
+
+<p>Upload an image to check whether it is real or AI-generated.</p>
+
+<input type="file" id="imageInput" accept="image/*">
+
+<br>
+
+<img id="preview" style="display:none">
+
+<br>
+
+<button id="checkBtn" onclick="checkImage()" disabled>
+Check Image
+</button>
+
+<p id="status">Loading Model...</p>
+<div id="result"></div>
+</div>
+
+<script>
+
+// Paste your Teachable Machine model URL here
+const MODEL_URL = "https://storage.googleapis.com/tm-model/WYlnPXWmt/";
+
+let model;
+let selectedImage;
+
+async function loadModel() {
+    try {
+        model = await tmImage.load(
+            MODEL_URL + "model.json",
+            MODEL_URL + "metadata.json"
+        );
+
+        document.getElementById("status").innerText =
+            "Model Loaded Successfully";
+
+        document.getElementById("checkBtn").disabled =
+            !selectedImage;
+
+    } catch(error) {
+        document.getElementById("status").innerText =
+            "Model loading failed. Check your URL.";
+        console.log(error);
+    }
+}
+
+document.getElementById("imageInput")
+.addEventListener("change", function(event) {
+
+    const file = event.target.files[0];
+
+    if(!file) return;
+
+    if(!file.type.startsWith("image/")) {
+        alert("Select an image file");
+        return;
+    }
+
+    selectedImage = new Image();
+
+    selectedImage.onload = function() {
+        const preview = document.getElementById("preview");
+        preview.src = selectedImage.src;
+        preview.style.display = "block";
+
+        document.getElementById("checkBtn").disabled = !model;
+        document.getElementById("result").innerHTML = "";
+    };
+
+    selectedImage.src = URL.createObjectURL(file);
+});
+
+async function checkImage() {
+
+    if(!model || !selectedImage) return;
+
+    document.getElementById("status").innerText =
+        "Analysing Image...";
+
+    const predictions = await model.predict(selectedImage);
+
+    predictions.sort((a,b) =>
+        b.probability - a.probability
+    );
+
+    const best = predictions[0];
+    const label = best.className.toLowerCase();
+
+    let result;
+
+    if(label.includes("real")) {
+        result = "REAL IMAGE";
+    }
+    else if(label.includes("ai") ||
+            label.includes("generated")) {
+        result = "AI-GENERATED IMAGE";
+    }
+    else {
+        result = best.className;
+    }
+
+    document.getElementById("result").innerHTML =
+        "<h2>" + result + "</h2>" +
+        "<h3>Confidence: " +
+        (best.probability * 100).toFixed(2) +
+        "%</h3>";
+
+    document.getElementById("status").innerText =
+        "Analysis Completed";
+}
+
+loadModel();
+
+</script>
+</body>
+</html>
